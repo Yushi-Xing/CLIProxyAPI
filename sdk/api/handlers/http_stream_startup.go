@@ -322,6 +322,9 @@ func (s *HTTPStreamStartup) WritePayload(payload []byte) error {
 
 func (s *HTTPStreamStartup) WriteHeartbeat() error {
 	s.SetHeaders(nil)
+	if s.protocol == "gemini" {
+		return s.WritePayload([]byte("\n\n"))
+	}
 	return s.WritePayload([]byte(": keep-alive\n\n"))
 }
 

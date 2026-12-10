@@ -142,8 +142,18 @@ func TestHTTPStreamStartupEndpointHeartbeats(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if first != ": keep-alive\n" {
+					wantFirst := ": keep-alive\n"
+					if route.name == "gemini" {
+						wantFirst = "\n"
+					}
+					if first != wantFirst {
 						t.Fatalf("first bytes=%q", first)
+					}
+					if route.name == "gemini" {
+						second, errRead := reader.ReadString('\n')
+						if errRead != nil || second != "\n" {
+							t.Fatalf("Gemini heartbeat terminator=%q err=%v", second, errRead)
+						}
 					}
 					once.Do(func() { close(release) })
 					rest, err := io.ReadAll(reader)
@@ -178,7 +188,11 @@ func TestHTTPStreamStartupEndpointTimeout(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if resp.StatusCode != 200 || !strings.Contains(string(output), "keep-alive") || !strings.Contains(string(output), "timed out") || strings.Contains(string(output), "[DONE]") {
+			hasHeartbeat := strings.Contains(string(output), ": keep-alive\n\n")
+			if route.name == "gemini" {
+				hasHeartbeat = strings.HasPrefix(string(output), "\n\n") && strings.Contains(string(output), `"code":504`)
+			}
+			if resp.StatusCode != 200 || !hasHeartbeat || !strings.Contains(string(output), "timed out") || strings.Contains(string(output), "[DONE]") {
 				t.Fatalf("status=%d body=%s", resp.StatusCode, output)
 			}
 			select {

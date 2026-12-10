@@ -1,8 +1,10 @@
 # Maintaining this fork
 
-This fork keeps the Antigravity Chat Completions tool-image fix on `main`.
-Upstream changes are merged into that branch; the branch is never reset or
-force-pushed to match upstream.
+This fork preserves billing-authorized candidate filtering, session affinity,
+and the first-output timeout and heartbeat on `main`. Upstream changes are
+merged into that branch; the branch is never reset or force-pushed to match
+upstream. Upstream now implements Antigravity Chat Completions tool-image
+conversion; retain the fork's large-image and executor regression tests.
 
 ## Manual synchronization
 
@@ -132,7 +134,15 @@ See `docs/codex-refresh-recovery.md` for store-specific requirements.
 The upstream scheduler's `ExcludeCandidates` and this fork's `AllowedAuthIDs`
 represent different constraints. Selection must use their intersection and
 never fall back to an unrestricted pool on an invalid authorization filter.
-The Antigravity OpenAI tool-image fix remains necessary; upstream's Claude to
-Gemini image fix covers a different translator. Keep the first-output deadline
-and delivery-aware accounting when changing streaming startup or heartbeat
-behavior.
+Upstream's OpenAI Chat Completions translator now handles tool-result images as
+native media. Keep the regression tests that check image bytes appear only in
+the native media part and remain associated with the correct tool call. Keep
+the first-output deadline and delivery-aware accounting when changing streaming
+startup or heartbeat behavior. Gemini SSE clients require empty heartbeat
+frames rather than SSE comments, including before the first model output.
+
+Upstream supports multiple scheduler plugins. Exclusions from earlier plugins
+must remain effective when a later plugin returns `AllowedAuthIDs`; an invalid
+authorization filter must fail closed. Scheduler decisions still stop the
+chain, so configure the billing scheduler at higher priority than any other
+scheduler that can select an account.

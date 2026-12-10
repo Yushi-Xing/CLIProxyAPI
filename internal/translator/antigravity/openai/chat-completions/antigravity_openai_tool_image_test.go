@@ -21,28 +21,28 @@ func TestConvertOpenAIRequestToAntigravityToolImages(t *testing.T) {
 		{
 			name:       "image only",
 			content:    `[{"type":"image_url","image_url":{"url":"data:image/png;base64,aW1hZ2U="}}]`,
-			wantResult: "{}",
+			wantResult: "",
 			wantMIMEs:  []string{"image/png"},
 			wantData:   []string{pngData},
 		},
 		{
 			name:       "mixed text and images preserve non-image blocks",
 			content:    `[{"type":"text","text":"before\n\"image\""},{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,Zmlyc3Q=","detail":"high"}},{"type":"text","text":"after"},{"type":"image_url","image_url":{"url":"data:image/webp;base64,c2Vjb25k"}},{"type":"custom","value":{"ok":true}}]`,
-			wantResult: `[{"type":"text","text":"before\n\"image\""},{"type":"text","text":"after"},{"type":"custom","value":{"ok":true}}]`,
+			wantResult: "before\n\"image\"\nafter\n{\"type\":\"custom\",\"value\":{\"ok\":true}}",
 			wantMIMEs:  []string{"image/jpeg", "image/webp"},
 			wantData:   []string{"Zmlyc3Q=", "c2Vjb25k"},
 		},
 		{
 			name:       "data URL metadata parameters",
 			content:    `[{"type":"image_url","image_url":{"url":"data:image/png;name=screenshot.png;base64,aW1hZ2U="}}]`,
-			wantResult: "{}",
+			wantResult: "",
 			wantMIMEs:  []string{"image/png"},
 			wantData:   []string{pngData},
 		},
 		{
 			name:       "case insensitive data URL encoding",
 			content:    `[{"type":"image_url","image_url":{"url":"DATA:image/png;BASE64,aW1hZ2U="}}]`,
-			wantResult: "{}",
+			wantResult: "",
 			wantMIMEs:  []string{"image/png"},
 			wantData:   []string{pngData},
 		},
@@ -69,12 +69,12 @@ func TestConvertOpenAIRequestToAntigravityToolImages(t *testing.T) {
 		{
 			name:       "empty string",
 			content:    `""`,
-			wantResult: `{}`,
+			wantResult: ``,
 		},
 		{
 			name:       "null content",
 			content:    `null`,
-			wantResult: `{}`,
+			wantResult: ``,
 		},
 		{
 			name:       "remote URL remains unchanged",
@@ -97,14 +97,16 @@ func TestConvertOpenAIRequestToAntigravityToolImages(t *testing.T) {
 			wantResult: `[{"type":"image_url","image_url":{}}]`,
 		},
 		{
-			name:       "non-image MIME remains unchanged",
+			name:       "valid PDF attachment becomes native media",
 			content:    `[{"type":"image_url","image_url":{"url":"data:application/pdf;base64,aW1hZ2U="}}]`,
-			wantResult: `[{"type":"image_url","image_url":{"url":"data:application/pdf;base64,aW1hZ2U="}}]`,
+			wantResult: "",
+			wantMIMEs:  []string{"application/pdf"},
+			wantData:   []string{pngData},
 		},
 		{
 			name:       "unsupported image retained beside inline image",
 			content:    `[{"type":"image_url","image_url":{"url":"https://example.com/image.png"}},{"type":"image_url","image_url":{"url":"data:image/png;base64,aW1hZ2U="}}]`,
-			wantResult: `[{"type":"image_url","image_url":{"url":"https://example.com/image.png"}}]`,
+			wantResult: `{"type":"image_url","image_url":{"url":"https://example.com/image.png"}}`,
 			wantMIMEs:  []string{"image/png"},
 			wantData:   []string{pngData},
 		},
@@ -123,9 +125,9 @@ func TestConvertOpenAIRequestToAntigravityToolImages(t *testing.T) {
 			if got := response.Get("name").String(); got != "view_image" {
 				t.Fatalf("functionResponse.name = %q, want view_image", got)
 			}
-			result := response.Get("response.result")
+			result := response.Get("response.output")
 			if result.Type != ojson.String || result.String() != tt.wantResult {
-				t.Fatalf("response.result = %s, want string %q", result.Raw, tt.wantResult)
+				t.Fatalf("response.output = %s, want string %q", result.Raw, tt.wantResult)
 			}
 			parts := response.Get("parts").Array()
 			if len(parts) != len(tt.wantData) {
@@ -175,7 +177,7 @@ func TestConvertOpenAIRequestToAntigravityToolImagesStayScopedToCallAndTurn(t *t
 	}{
 		{2, 0, "call_shared", "first_image", "image/png", "Zmlyc3Q="},
 		{2, 1, "call_other", "second_image", "image/jpeg", "c2Vjb25k"},
-		{4, 0, "call_shared", "third_image", "image/webp", "dGhpcmQ="},
+		{4, 0, "call_shared_1", "third_image", "image/webp", "dGhpcmQ="},
 	} {
 		response := contents[want.content].Get("parts").Array()[want.part].Get("functionResponse")
 		if response.Get("id").String() != want.id || response.Get("name").String() != want.name {
@@ -202,7 +204,7 @@ func TestConvertOpenAIRequestToAntigravityLargeToolImageIsNotText(t *testing.T) 
 		t.Fatalf("ConvertOpenAIRequestToAntigravity: %v", err)
 	}
 	response := ojson.GetBytes(out, "request.contents.2.parts.0.functionResponse")
-	if got := response.Get("response.result").String(); got != "{}" {
+	if got := response.Get("response.output").String(); got != "" {
 		t.Fatalf("image-only result contains %d text bytes, want empty fallback", len(got))
 	}
 	if got := response.Get("parts.0.inlineData.data").String(); got != data {

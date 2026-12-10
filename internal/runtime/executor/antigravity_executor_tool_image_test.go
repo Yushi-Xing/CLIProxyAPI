@@ -107,7 +107,7 @@ func TestAntigravityExecutorChatToolImagesReachUpstream(t *testing.T) {
 					t.Fatalf("upstream tool response count = %d, want 2", len(responses))
 				}
 				image := responses["call_image"]
-				if image.Get("name").String() != "view_image" || image.Get("response.result").String() != `[{"type":"text","text":"Screenshot taken"}]` {
+				if image.Get("name").String() != "view_image" || image.Get("response.output").String() != "Screenshot taken" {
 					t.Fatal("image tool identity or text changed")
 				}
 				parts := image.Get("parts").Array()
@@ -115,7 +115,7 @@ func TestAntigravityExecutorChatToolImagesReachUpstream(t *testing.T) {
 					t.Fatal("native tool image missing from final upstream request")
 				}
 				text := responses["call_text"]
-				if text.Get("name").String() != "read_file" || text.Get("response.result").Type != ojson.String || text.Get("response.result").String() != `{"width":1}` || text.Get("parts").Exists() {
+				if text.Get("name").String() != "read_file" || text.Get("response.output").Type != ojson.String || text.Get("response.output").String() != `{"width":1}` || text.Get("parts").Exists() {
 					t.Fatal("plain tool result changed or acquired another tool's image")
 				}
 				if got := strings.Count(string(body), "aW1hZ2U="); got != 1 {
